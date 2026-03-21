@@ -652,6 +652,24 @@ html, body {
   color: var(--text-tertiary);
 }
 </style>
+
+<!-- PWA Meta Tags and Manifest -->
+<meta name="theme-color" content="#1a8c6e">
+<meta name="description" content="A powerful web app for creating and editing Mermaid diagrams">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+<!-- Service Worker Registration -->
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then(registration => {
+      console.log('Service Worker registered successfully:', registration);
+    }).catch(error => {
+      console.log('Service Worker registration failed:', error);
+    });
+  }
+</script>
 </head>
 <body>
 <div id="app">
