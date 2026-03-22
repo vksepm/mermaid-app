@@ -4,44 +4,75 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Mermaid Diagram Canvas** is a single-file web application for creating and exploring Mermaid diagrams with an infinite canvas, pan/zoom controls, themes, and export functionality.
+**Mermaid Diagram Canvas** is a web application for creating and exploring Mermaid diagrams with an infinite canvas, pan/zoom controls, themes, and export functionality.
 
 - **Zero build tools**: Pure HTML/CSS/JavaScript served directly
-- **Single file architecture**: All code lives in `index.html` (~1300 lines)
+- **Multi-file architecture**: HTML, CSS, and JS are split into focused modules
 - **No npm dependencies**: Mermaid.js loaded from jsDelivr CDN
-- **PWA enabled**: Recently converted to Progressive Web App with service worker (see PWA_SETUP.md)
+- **PWA enabled**: Progressive Web App with service worker for offline use
+- **Features**: Syntax highlighting, localStorage persistence, diagram history (50 entries), template gallery (12 diagram types)
 
 ## Getting Started
 
 ### Running the App
-1. Open `index.html` directly in a browser
-2. Serve locally with: `python -m http.server 8000` (then visit `http://localhost:8000`)
+1. Serve locally with: `python -m http.server 8000` (then visit `http://localhost:8000`)
+2. **Do not open `index.html` directly** — ES modules require a server due to CORS
 3. App works offline once service worker is registered
 
 ### Testing Changes
-1. Edit `index.html` directly
-2. Refresh browser to see changes
-3. Service worker caches assets—do a hard refresh (Ctrl+Shift+R) if CSS/JS changes don't appear
-4. Open browser DevTools Console to check for any JS errors
+1. Edit the relevant file(s)
+2. Hard refresh browser (Ctrl+Shift+R) to bypass service worker cache
+3. Open browser DevTools Console to check for JS errors
+4. DevTools > Sources should show individual JS modules loaded (not a bundle)
 
 ## File Structure
 
 ```
 mermaid-app/
-├── index.html              # Main application (HTML + CSS + JavaScript)
+├── index.html              # HTML structure only (~160 lines)
+├── css/
+│   └── styles.css          # All CSS (~650 lines) including new feature styles
+├── js/
+│   ├── constants.js        # DEFAULT_CODE, MINIMAP_W, NAV_STEP, STORAGE keys, TEMPLATES array
+│   ├── state.js            # state{} object + dom{} object (populated by app.js at init)
+│   ├── canvas.js           # applyTransform, zoomBy, fitToScreen, updateMinimap, etc.
+│   ├── render.js           # renderDiagram, renderSvgForExport (imports mermaid CDN)
+│   ├── export.js           # exportSvg, exportRaster, copySvg, triggerDownload
+│   ├── ui.js               # toggleWrap, toggleMaximize, toggleDrawer, toggleShortcuts,
+│   │                       #   toggleFullscreen, toast, showError, hideError, timestamp
+│   ├── highlight.js        # highlightCode, syncHighlight (syntax overlay)
+│   ├── storage.js          # saveCode, loadSavedState, saveHistory, loadHistoryItems
+│   ├── history.js          # renderHistoryList, toggleHistory
+│   ├── templates.js        # renderTemplatesGrid, toggleTemplates
+│   └── app.js              # Entry point: initDOM(), register all events, call initial render
 ├── manifest.json           # PWA configuration
-├── sw.js                   # Service worker (offline support + caching)
+├── sw.js                   # Service worker (offline support + caching, v2 cache)
 ├── icon-*.png              # PWA app icons (5 variants)
 ├── generate-icons.py       # Script to regenerate app icons
 ├── PWA_SETUP.md            # PWA setup documentation
-├── README.md               # User documentation
-└── CLAUDE.md              # This file
+└── README.md               # User documentation
 ```
 
 ## Code Architecture
 
+### Dependency Graph (cycle-free)
+
+```
+constants.js  <- (no imports)
+state.js      <- (no imports)
+canvas.js     <- state.js, constants.js
+ui.js         <- state.js
+highlight.js  <- state.js
+storage.js    <- state.js, constants.js
+render.js     <- state.js, ui.js, canvas.js, storage.js, highlight.js  (+mermaid CDN)
+export.js     <- state.js, render.js, ui.js
+history.js    <- state.js, storage.js, render.js
+templates.js  <- state.js, constants.js, render.js, highlight.js, storage.js
+app.js        <- ALL of the above (composition root, registers events)
+```
+
 ### State Management
-All app state is centralized in a single `state` object (line ~852):
+All app state is centralized in a single `state` object in `js/state.js`:
 ```javascript
 const state = {
   // Canvas transform
@@ -63,145 +94,168 @@ const state = {
 ```
 
 ### DOM References
-All DOM elements are cached in a `dom` object (line ~867) for performance. Add new element IDs here when adding UI features.
+All DOM elements are cached in the shared `dom` object (in `js/state.js`, populated by `app.js` at init via `Object.assign(dom, {...})`). Add new element IDs to `app.js`'s `Object.assign` block when adding UI features.
 
 ### Key Functions by Category
 
-**Canvas & Transform:**
+**Canvas & Transform** (`canvas.js`):
 - `applyTransform()` - Apply panX/panY/scale using CSS transforms
 - `zoomBy(delta, centerX, centerY)` - Zoom with cursor-centering
 - `fitToScreen()` - Auto-scale diagram to fit viewport
 - `updateMinimap()` - Update minimap viewport indicator
 
-**Diagram Rendering:**
-- `renderDiagram()` - Main render loop (calls Mermaid, handles errors, updates minimap)
+**Diagram Rendering** (`render.js`):
+- `renderDiagram()` - Main render loop (calls Mermaid, saves history, syncs highlight, updates minimap)
 - `renderSvgForExport()` - Re-render with `htmlLabels: false` to prevent canvas tainting
 
-**Export:**
+**Export** (`export.js`):
 - `exportSvg()` - Download diagram as SVG
-- `exportRaster(format)` - Download as PNG/JPEG (uses html2canvas)
+- `exportRaster(format)` - Download as PNG/JPEG
 - `copySvg()` - Copy SVG markup to clipboard
 
-**UI Interactions:**
-- `toggleWrap()` - Toggle word wrap in editor
+**UI Interactions** (`ui.js`):
+- `toggleWrap()` - Toggle word wrap in editor + overlay
 - `toggleMaximize()` - Fullscreen editor mode
 - `toggleDrawer()` - Show/hide code editor panel
 - `toggleShortcuts()` - Show/hide keyboard help panel
 - `toggleFullscreen()` - Browser fullscreen
 
-**Utilities:**
-- `timestamp()` - Format current time for filenames
-- `toast(message, type)` - Show temporary notification
-- `showError(msg)` / `hideError()` - Display error in editor panel
+**Syntax Highlighting** (`highlight.js`):
+- `highlightCode(code)` - Tokenize Mermaid code into HTML spans
+- `syncHighlight()` - Update overlay innerHTML and sync scroll position
+
+**Persistence** (`storage.js`):
+- `saveCode()` - Debounced save to localStorage (800ms)
+- `loadSavedState()` - Load code, theme, wrap, drawer width
+- `saveHistory(code)` - Prepend to 50-entry history ring
+- `loadHistoryItems()` - Load history array from localStorage
+
+**History** (`history.js`):
+- `toggleHistory(forceClose?)` - Show/hide history modal
+
+**Templates** (`templates.js`):
+- `toggleTemplates(forceClose?)` - Show/hide templates modal (lazy-renders grid)
 
 ### Event Listeners
-Events are registered at the bottom of the script:
-- **Mouse**: wheel (zoom), mousedown/move/up (pan), double-click (fit)
+All registered in `app.js`:
+- **Mouse**: wheel (zoom), mousedown/move/up (pan + diagram drag + drawer resize)
 - **Touch**: touchstart/move/end (pan + pinch zoom)
-- **Keyboard**: Ctrl+Enter (render), Ctrl+S (export), arrow keys (pan), etc.
-- **Textarea**: change (editor input)
-- **Window**: resize, beforeunload
+- **Keyboard**: Ctrl+Enter (render), Ctrl+S (export), arrow keys (pan), Alt+H (history), Alt+T (templates), etc.
+- **Textarea**: input (sync highlight + save code), scroll (sync overlay scroll)
 
 ## Common Development Tasks
 
 ### Adding a New Keyboard Shortcut
-1. Find the keyboard event listener (search for `document.addEventListener('keydown'`)
+1. Find the `document.addEventListener('keydown'` block in `js/app.js`
 2. Add your key check in the conditional chain
 3. Call the appropriate function
-4. Update keyboard shortcuts in HTML (search for `id="shortcuts-panel"`)
+4. Update keyboard shortcuts HTML in `index.html` (search for `id="shortcuts-body"`)
+
+### Adding a New Template
+1. Add an entry to the `TEMPLATES` array in `js/constants.js`
+2. Use a Material Symbols icon name for the `icon` field
+3. Write valid Mermaid code for the `code` field
 
 ### Modifying Canvas Behavior
-1. Edit `applyTransform()` to change how pan/zoom is rendered
-2. Edit `zoomBy()` to change zoom speed or limits
-3. Edit the mouse/touch event handlers to change input response
+1. Edit `applyTransform()` or `zoomBy()` in `js/canvas.js`
+2. Edit mouse/touch event handlers in `js/app.js`
 
 ### Adding a New Export Format
-1. Create export function following the pattern of `exportRaster()`
-2. Add a new button to HTML with unique ID
-3. Register its click handler at bottom of script
-4. Add to keyboard shortcuts if needed
+1. Create export function in `js/export.js` following the `exportRaster()` pattern
+2. Add button to HTML in `index.html` drawer-bottom section
+3. Register click handler in `js/app.js`
+
+### Adding New localStorage Keys
+1. Add key name to the `STORAGE` object in `js/constants.js`
+2. Read/write using `STORAGE.KEY_NAME` via functions in `js/storage.js`
 
 ### Updating Mermaid Version
-1. Update the CDN URL in the `<script type="module">` tag (search for `cdn.jsdelivr.net/npm/mermaid`)
+1. Update the CDN URL in `js/render.js` (import statement at top)
 2. Test all diagram types to ensure compatibility
-3. Check for breaking changes in Mermaid's API
 
 ### Changing Appearance
-- **Colors**: Edit CSS variables at top of `<style>` block (`:root`)
-- **Layout**: Edit CSS for `#drawer`, `#workspace`, `.sidebar`, etc.
-- **Icons**: Use Material Symbols Rounded (font-family already included)
+- **Colors**: Edit CSS variables at top of `css/styles.css` (`:root`)
+- **Highlight token colors**: Edit `.hl-keyword`, `.hl-type`, `.hl-arrow`, etc. in `css/styles.css`
+- **Layout**: Edit CSS for `#drawer`, `#workspace`, etc.
 
 ## Theme System
 
-Four built-in themes (defined in CSS):
-1. **Default** (active on light system preference)
-2. **Dark** (active on dark system preference)
+Four built-in themes (Mermaid themes, set via `<select id="theme-select">`):
+1. **Default** (light)
+2. **Dark**
 3. **Forest** (green-tinted)
 4. **Neutral** (monochromatic)
 
-Theme colors are CSS variables. Add new theme by:
-1. Adding `[data-theme="theme-name"]` CSS rules
-2. Adding option to `<select id="theme-select">`
-3. Update theme persistence logic in event listeners
+Theme is persisted to `localStorage` (`mmd-theme`). Change handling is in `app.js`.
+
+## New Features (added in multi-file refactor)
+
+### Syntax Highlighting
+- The textarea text color is set to `transparent`; a `#code-highlight-overlay` div sits behind it
+- `highlight.js` tokenizes Mermaid code with HTML-escaped regex patterns
+- Scroll sync: `textarea scroll` event updates overlay `scrollTop`/`scrollLeft`
+- Wrap sync: `toggleWrap()` applies `.wrap-on` to both textarea and overlay
+
+### localStorage Persistence
+- Code: debounced 800ms after input -> `mmd-code`
+- Theme: on change -> `mmd-theme`
+- Drawer width: on resize -> `mmd-drawer-w`
+- History: on each successful render -> `mmd-history`
+
+### Diagram History
+- Up to 50 entries, stored as JSON array `[{ts, code}, ...]`
+- Skips consecutive duplicates
+- Access via Alt+H or the history button in drawer toolbar
+- Click any entry to restore code and re-render
+
+### Template Gallery
+- 12 diagram types with real Mermaid code examples
+- Lazy-rendered (grid built once on first open)
+- Access via Alt+T or the templates button in drawer toolbar
+- Click any card to load code, sync highlight, save, and render
 
 ## PWA Considerations
 
-Recently converted to PWA. Key files:
 - `manifest.json` - App metadata for browsers
-- `sw.js` - Service worker handles caching and offline
-- `icon-*.png` - App icons (generated via `generate-icons.py`)
-
-When updating:
-- Service worker caches `index.html` and essential assets
-- Hard refresh needed to clear old cache
+- `sw.js` - Service worker handles caching (`mermaid-canvas-v2`) and offline
+- Hard refresh (Ctrl+Shift+R) clears cached JS/CSS files during development
 - Regenerate icons if changing brand colors: `python generate-icons.py`
 
 ## Browser Compatibility
 
-- **Chrome/Edge**: Full support (all features work)
+- **Chrome/Edge**: Full support
 - **Firefox**: Full support
 - **Safari**: Full support (iOS 13+)
 - **Mobile**: Touch pan + pinch zoom fully supported
 
-Test on mobile by:
-1. Serving locally: `python -m http.server 8000`
-2. Using phone on same network: `http://<your-ip>:8000`
-3. Or use Chrome DevTools mobile emulation (F12 → toggle device toolbar)
-
 ## Performance Notes
 
-- **Large Diagrams**: 100+ nodes render smoothly due to CSS transform-based panning (not canvas redraw)
-- **Minimap**: Real-time updates with no lag; auto-hides for very small diagrams
-- **Export**: 2x DPI raster exports optimized with html2canvas
-- **Canvas Tainting**: Automatically handled by re-rendering with plain text labels before PNG/JPEG export
+- **Large Diagrams**: 100+ nodes render smoothly (CSS transform-based panning)
+- **Minimap**: Real-time updates; auto-hides for very small diagrams
+- **Export**: 2x DPI raster exports using HTML5 Canvas
+- **Highlighting**: Regex-based; very fast for typical diagram sizes
+- **History saves**: Only on successful render; duplicates skipped
 
 ## Testing Checklist
 
 When making changes, verify:
-- [ ] Diagram renders without console errors
-- [ ] Pan (mouse drag) works smoothly
-- [ ] Zoom (scroll wheel) works with cursor centering
-- [ ] Touch pan and pinch zoom work on mobile
-- [ ] Editor toggles (Ctrl+B), maximizes (Ctrl+M), wraps properly
-- [ ] SVG export downloads correctly
-- [ ] PNG/JPEG export doesn't show "tainted canvas" error
-- [ ] Minimap updates in real-time
-- [ ] All keyboard shortcuts in help panel (?) work
-- [ ] Theme switcher changes colors instantly
-- [ ] Service worker loads (check DevTools > Application > Service Workers)
-- [ ] Offline mode works (DevTools > Network > Offline)
+- [ ] Serve with `python -m http.server 8000`, open `http://localhost:8000`
+- [ ] App loads without console errors; diagram renders on first open
+- [ ] Pan, zoom, minimap, export all work as before (regression test)
+- [ ] Mermaid keywords are green, arrows amber, comments muted italic
+- [ ] Textarea scroll syncs overlay scroll (no desync on long files)
+- [ ] Ctrl+W wrap toggle applies to both textarea and overlay
+- [ ] Type code -> refresh -> code/theme/wrap/drawer-width restored from localStorage
+- [ ] Render 3 diagrams -> Alt+H opens history with entries -> click entry restores + re-renders
+- [ ] Clear history button empties list + localStorage
+- [ ] Alt+T opens template grid -> click "Sequence" -> loads + renders correctly
+- [ ] DevTools > Sources shows individual JS modules (not a bundle)
+- [ ] Service worker registers `mermaid-canvas-v2` cache; offline mode works
 
 ## Known Limitations
 
-- **Mermaid CDN dependency**: App requires internet for first load to fetch Mermaid.js (cached after via service worker)
-- **Canvas tainting**: HTML labels in diagrams require special export handling—this is automatic
+- **Mermaid CDN dependency**: App requires internet for first load (cached after via service worker)
+- **Canvas tainting**: HTML labels require special export handling - automatic via `renderSvgForExport()`
+- **Highlight accuracy**: Simple regex tokenizer; keywords inside comments may get re-highlighted
 - **Minimap scale**: Very small diagrams (<50px) may not show minimap (intentional for UX)
-
-## Future Enhancement Ideas
-
-- Undo/redo for code edits
-- Diagram templates gallery
-- Collaboration features
-- Code syntax highlighting
-- Local storage persistence
-- Diagram history
+- **Direct file open**: ES modules require a server (`file://` protocol will not work)

@@ -1,8 +1,20 @@
-const CACHE_NAME = 'mermaid-canvas-v1';
+const CACHE_NAME = 'mermaid-canvas-v2';
 const urlsToCache = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './css/styles.css',
+  './js/app.js',
+  './js/constants.js',
+  './js/state.js',
+  './js/canvas.js',
+  './js/render.js',
+  './js/export.js',
+  './js/ui.js',
+  './js/highlight.js',
+  './js/storage.js',
+  './js/history.js',
+  './js/templates.js',
 ];
 
 // Install event: cache essential files
