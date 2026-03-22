@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mermaid Diagram Canvas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,6 +44,11 @@
 
   <!-- ── Drawer ── -->
   <div id="drawer">
+    <div id="drawer-header">
+      <button class="icon-btn" id="btn-collapse-drawer" data-tip="Collapse editor (Ctrl+B)">
+        <span class="material-symbols-rounded">chevron_left</span>
+      </button>
+    </div>
     <div id="editor-wrap">
       <div id="code-highlight-overlay" aria-hidden="true"></div>
       <textarea id="code-textarea" spellcheck="false" placeholder="Enter Mermaid diagram code..."></textarea>
@@ -91,6 +96,8 @@
     </div>
     <div id="drawer-resize-handle"></div>
   </div>
+
+  <div id="drawer-backdrop"></div>
 
   <!-- ── Workspace ── -->
   <div id="workspace">

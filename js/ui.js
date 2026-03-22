@@ -49,6 +49,15 @@ export function toggleDrawer() {
   if (state.drawerMaximized) { toggleMaximize(); return; }
   state.drawerOpen = !state.drawerOpen;
   dom.drawer.classList.toggle('collapsed', !state.drawerOpen);
+  if (dom.drawerBackdrop) {
+    dom.drawerBackdrop.classList.toggle('visible', state.drawerOpen && window.innerWidth <= 640);
+  }
+  // Update float toggle button icon: chevron_right = expand, edit_note = already open
+  if (dom.btnToggleDrawer) {
+    const icon = dom.btnToggleDrawer.querySelector('.material-symbols-rounded');
+    icon.textContent = state.drawerOpen ? 'edit_note' : 'chevron_right';
+    dom.btnToggleDrawer.title = state.drawerOpen ? 'Collapse editor (Ctrl+B)' : 'Expand editor (Ctrl+B)';
+  }
 }
 
 export function toggleShortcuts(forceClose = false) {

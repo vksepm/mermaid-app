@@ -56,6 +56,8 @@ Object.assign(dom, {
   templatesBackdrop: document.getElementById('templates-backdrop'),
   templatesGrid:     document.getElementById('templates-grid'),
   btnCloseTemplates: document.getElementById('btn-close-templates'),
+  drawerBackdrop:    document.getElementById('drawer-backdrop'),
+  btnCollapseDrawer: document.getElementById('btn-collapse-drawer'),
 });
 
 // ── 2. Load saved state ──
@@ -67,6 +69,7 @@ if (saved.drawerWidth !== 380) {
   state.drawerWidth = saved.drawerWidth;
   document.documentElement.style.setProperty('--drawer-width', saved.drawerWidth + 'px');
 }
+if (window.innerWidth <= 640) toggleDrawer(); // start collapsed on phones
 
 // ── 3. Canvas — pan/zoom mouse events ──
 dom.viewport.addEventListener('mousedown', (e) => {
@@ -245,6 +248,7 @@ dom.exportCopyBtn.addEventListener('click', copySvg);
 dom.btnWrap.addEventListener('click', toggleWrap);
 dom.btnMaximize.addEventListener('click', toggleMaximize);
 dom.btnToggleDrawer.addEventListener('click', toggleDrawer);
+dom.btnCollapseDrawer.addEventListener('click', toggleDrawer);
 dom.btnZoomIn.addEventListener('click',  () => { const r = dom.viewport.getBoundingClientRect(); zoomBy( 1, r.width/2, r.height/2); });
 dom.btnZoomOut.addEventListener('click', () => { const r = dom.viewport.getBoundingClientRect(); zoomBy(-1, r.width/2, r.height/2); });
 dom.btnFit.addEventListener('click', fitToScreen);
@@ -268,6 +272,9 @@ dom.historyBackdrop.addEventListener('click', (e) => { if (e.target === dom.hist
 dom.btnTemplates.addEventListener('click', () => toggleTemplates());
 dom.btnCloseTemplates.addEventListener('click', () => toggleTemplates(true));
 dom.templatesBackdrop.addEventListener('click', (e) => { if (e.target === dom.templatesBackdrop) toggleTemplates(true); });
+
+// Drawer backdrop (mobile)
+dom.drawerBackdrop.addEventListener('click', () => toggleDrawer());
 
 // ── 11. Auto-save and highlight sync ──
 dom.textarea.addEventListener('input', () => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mermaid-canvas-v2';
+const CACHE_NAME = 'mermaid-canvas-v3';
 const urlsToCache = [
   './',
   './index.html',

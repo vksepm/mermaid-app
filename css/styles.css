@@ -83,6 +83,16 @@ html, body {
   margin-left: 0 !important;
 }
 
+/* ─────────── Drawer header (collapse button) ─────────── */
+#drawer-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 4px 6px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+
 /* ─────────── Editor wrap (contains overlay + textarea) ─────────── */
 #editor-wrap {
   position: relative;
@@ -555,7 +565,12 @@ html, body {
 /* ─────────── Touch ─────────── */
 @media (pointer: coarse) {
   .toolbar-btn, .nav-btn { width: 44px; height: 44px; }
-  .icon-btn { width: 40px; height: 40px; }
+  .icon-btn { width: 44px; height: 44px; }
+  #render-btn { width: 44px; height: 44px; }
+  #btn-toggle-drawer-float { width: 44px; height: 44px; }
+  #btn-close-shortcuts,
+  #btn-close-history,
+  #btn-close-templates { width: 44px; height: 44px; }
   .float-panel, #btn-toggle-drawer-float { opacity: 1; }
 }
 
@@ -868,4 +883,95 @@ html, body {
   font-size: 11.5px;
   color: var(--text-tertiary);
   line-height: 1.4;
+}
+
+/* ── Mobile (≤ 640px) ─────────────────────────── */
+@media (max-width: 640px) {
+
+  /* Backdrop for drawer overlay */
+  #drawer-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 199;
+  }
+  #drawer-backdrop.visible { display: block; }
+
+  /* Drawer: fixed overlay from left, not a flex sibling */
+  #drawer {
+    position: fixed !important;
+    left: 0; top: 0; bottom: 0;
+    width: min(340px, 92vw) !important;
+    min-width: 0 !important;
+    max-width: min(340px, 92vw) !important;
+    margin-left: 0 !important;
+    transform: translateX(0);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 200;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Collapsed: slide drawer off-screen to the left */
+  #drawer.collapsed {
+    transform: translateX(-100%);
+    margin-left: 0 !important;
+  }
+
+  /* Hide desktop drag-resize handle on mobile */
+  #drawer-resize-handle { display: none; }
+
+  /* Workspace always fills full screen (drawer overlays it) */
+  #workspace { width: 100%; }
+
+  /* Toggle drawer float button: safe-area-aware position */
+  #btn-toggle-drawer-float {
+    left: max(12px, env(safe-area-inset-left));
+    top:  max(12px, env(safe-area-inset-top));
+  }
+
+  /* Canvas toolbar: safe-area-aware */
+  #canvas-toolbar {
+    right: max(12px, env(safe-area-inset-right));
+    top:   max(12px, env(safe-area-inset-top));
+  }
+
+  /* Textarea + highlight overlay: 16px prevents iOS Safari auto-zoom on focus */
+  #code-textarea,
+  #code-highlight-overlay {
+    font-size: 16px !important;
+    line-height: 1.55;
+  }
+
+  /* Drawer bottom toolbar: horizontal scroll instead of overflow */
+  #drawer-bottom {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  #drawer-bottom::-webkit-scrollbar { display: none; }
+
+  /* D-pad: hide — single-finger touch pan replaces it */
+  #nav-pad { display: none; }
+
+  /* Minimap: shrink to avoid covering the diagram */
+  #minimap {
+    width: 120px !important;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    right:  calc(16px + env(safe-area-inset-right));
+  }
+
+  /* Templates grid: 2-column instead of 3 */
+  #templates-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Toast: safe-area offset */
+  #toast-container {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    right:  calc(16px + env(safe-area-inset-right));
+  }
 }
